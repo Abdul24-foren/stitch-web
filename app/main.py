@@ -166,6 +166,24 @@ def require_user(request: Request, role: str | None = None):
 def redirect(path: str):
     return RedirectResponse(path, status_code=303)
 
+
+def optional_float(value: str | None) -> float | None:
+    if value is None or not str(value).strip():
+        return None
+    try:
+        return float(str(value).strip())
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(400, "Measurements must be numbers.") from exc
+
+
+def optional_int(value: str | None) -> int | None:
+    if value is None or not str(value).strip():
+        return None
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(400, "Select a valid saved profile or address.") from exc
+
 @app.get("/health")
 def health():
     return {"status": "ok", "service": APP_NAME}
@@ -588,10 +606,16 @@ def delete_address(
 
 @app.post("/measurements")
 def save_measurements(request: Request, label: str = Form("My measurements"), notes: str = Form(""),
-                      bust: float | None = Form(None), waist: float | None = Form(None),
-                      shoulder: float | None = Form(None), armhole: float | None = Form(None),
+                      bust: str | None = Form(None), waist: str | None = Form(None),
+                      shoulder: str | None = Form(None), armhole: str | None = Form(None),
                       db: Session = Depends(get_db), _csrf: None = Depends(verify_csrf)):
     user = require_user(request, "customer")
+    bust, waist, shoulder, armhole = (
+        optional_float(bust),
+        optional_float(waist),
+        optional_float(shoulder),
+        optional_float(armhole),
+    )
     values = [v for v in (bust, waist, shoulder, armhole) if v is not None]
     if not values:
         raise HTTPException(400, "Enter at least one measurement.")
@@ -610,14 +634,20 @@ def update_measurement(
     request: Request,
     label: str = Form(...),
     notes: str = Form(""),
-    bust: float | None = Form(None),
-    waist: float | None = Form(None),
-    shoulder: float | None = Form(None),
-    armhole: float | None = Form(None),
+    bust: str | None = Form(None),
+    waist: str | None = Form(None),
+    shoulder: str | None = Form(None),
+    armhole: str | None = Form(None),
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_csrf),
 ):
     user = require_user(request, "customer")
+    bust, waist, shoulder, armhole = (
+        optional_float(bust),
+        optional_float(waist),
+        optional_float(shoulder),
+        optional_float(armhole),
+    )
     measurement = db.query(Measurement).filter_by(
         id=measurement_id, customer_id=user["id"]
     ).first()
@@ -662,23 +692,33 @@ async def create_order(
     notes: str = Form(""),
     fabric_details: str = Form(""),
     garment_type: str = Form("Saree blouse"),
-    measurement_id: int | None = Form(None),
+    measurement_id: str | None = Form(None),
     measurement_notes: str = Form(""),
-    manual_bust: float | None = Form(None),
-    manual_waist: float | None = Form(None),
-    manual_shoulder: float | None = Form(None),
-    manual_armhole: float | None = Form(None),
-    manual_sleeve_length: float | None = Form(None),
-    manual_neck: float | None = Form(None),
-    manual_blouse_length: float | None = Form(None),
-    address_id: int | None = Form(None),
-    reference_image_id: int | None = Form(None),
+    manual_bust: str | None = Form(None),
+    manual_waist: str | None = Form(None),
+    manual_shoulder: str | None = Form(None),
+    manual_armhole: str | None = Form(None),
+    manual_sleeve_length: str | None = Form(None),
+    manual_neck: str | None = Form(None),
+    manual_blouse_length: str | None = Form(None),
+    address_id: str | None = Form(None),
+    reference_image_id: str | None = Form(None),
     submission_key: str = Form(...),
     image: UploadFile | None = File(None),
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_csrf),
 ):
     user = require_user(request, "customer")
+    measurement_id = optional_int(measurement_id)
+    address_id = optional_int(address_id)
+    reference_image_id = optional_int(reference_image_id)
+    manual_bust = optional_float(manual_bust)
+    manual_waist = optional_float(manual_waist)
+    manual_shoulder = optional_float(manual_shoulder)
+    manual_armhole = optional_float(manual_armhole)
+    manual_sleeve_length = optional_float(manual_sleeve_length)
+    manual_neck = optional_float(manual_neck)
+    manual_blouse_length = optional_float(manual_blouse_length)
     submission_key = submission_key.strip()
     if not submission_key or len(submission_key) > 64:
         raise HTTPException(400, "Order form token is invalid. Reload the page and try again.")
